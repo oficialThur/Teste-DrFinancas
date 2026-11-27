@@ -1,0 +1,33 @@
+meta {
+  name: 03 - E-mail inexistente
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/webhook/{{webhookId}}/chat
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "action": "sendMessage",
+    "sessionId": "bruno-inexistente-1",
+    "chatInput": "Atualizar o telefone do cliente naoexiste@email.com para 77777-7777."
+  }
+}
+
+script:pre-request {
+  req.setTimeout(120000);
+}
+
+docs {
+  Teste de erro: o e-mail não existe na tabela.
+
+  Resposta esperada: "Não encontrei nenhum cliente com o e-mail naoexiste@email.com..."
+}

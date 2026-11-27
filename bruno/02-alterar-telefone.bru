@@ -1,0 +1,33 @@
+meta {
+  name: 02 - Alterar telefone
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/webhook/{{webhookId}}/chat
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "action": "sendMessage",
+    "sessionId": "bruno-alterar-1",
+    "chatInput": "Atualizar o telefone do cliente maria@email.com para 88888-8888."
+  }
+}
+
+script:pre-request {
+  req.setTimeout(120000);
+}
+
+docs {
+  Rode o request 01 (cadastro) antes deste, porque ele altera o telefone da Maria.
+
+  Resposta esperada: "Cliente Maria Silva atualizado com sucesso! Campos alterados: telefone."
+}

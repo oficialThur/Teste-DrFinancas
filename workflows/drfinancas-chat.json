@@ -1,0 +1,512 @@
+{
+  "name": "DrFinancas | Chat de Clientes com IA e Supabase",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "initialMessages": "Olá! 👋 Sou o assistente da DrFinancas.\nPosso cadastrar ou atualizar clientes para você.\n\nExemplo: \"Cadastrar cliente João Silva, e-mail joao@email.com, telefone 99999-9999.\"",
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "ff1837a1-417f-45f4-abb8-0495ad14b423",
+      "name": "Quando chegar mensagem no chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a1b18ddb-3a27-4034-b07e-ef3b62ea6f05"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e4422d69-ca69-4e9b-803e-5e56fee9d73d",
+              "name": "mensagem",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "82cd0f45-ae43-4c6a-b50f-b443fa1ec329",
+              "name": "supabaseUrl",
+              "value": "https://tanckaofecaoavzzcnnf.supabase.co",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ac94feb1-2569-4c1d-9d3e-480b8851f8e8",
+      "name": "Preparar dados",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Você é o assistente de cadastro da DrFinancas. Sua única função é ler a mensagem do usuário e devolver um JSON.\n\nMensagem do usuário:\n\"\"\"{{ $json.mensagem }}\"\"\"\n\nClassifique a intenção da mensagem:\n- \"cadastrar\": o usuário quer criar um novo cliente.\n- \"alterar\": o usuário quer mudar um dado de um cliente que já existe (identificado pelo e-mail).\n- \"desconhecida\": não foi possível entender o pedido ou faltam dados.\n\nRegras:\n1. Extraia apenas o que o usuário informou. Nunca invente nome, e-mail ou telefone.\n2. Para \"alterar\", o e-mail atual do cliente é obrigatório e deve ir no campo \"email\".\n3. Para \"alterar\", coloque em \"alteracoes\" somente os campos que o usuário pediu para mudar.\n   Exemplo: se ele pediu para mudar o telefone, use {\"telefone\": \"88888-8888\"}.\n   Se ele pediu para mudar o e-mail, use o e-mail atual em \"email\" e o novo em \"alteracoes.email\".\n4. Para \"cadastrar\", preencha \"nome\", \"email\" e \"telefone\" com o que foi informado.\n5. Deixe os campos que não apareceram como null.\n6. Responda SOMENTE com um JSON válido. Não use markdown, não use cercas de código e não escreva explicações.\n\nFormato exato da resposta:\n{\n  \"intent\": \"cadastrar\" | \"alterar\" | \"desconhecida\",\n  \"nome\": \"texto ou null\",\n  \"email\": \"texto ou null\",\n  \"telefone\": \"texto ou null\",\n  \"alteracoes\": { \"nome\": \"texto\", \"telefone\": \"texto\", \"email\": \"texto\" },\n  \"motivo\": \"texto ou null\"\n}\n\nExemplos:\n\nUsuário: \"Cadastrar cliente João Silva, e-mail joao@email.com, telefone 99999-9999.\"\nResposta: {\"intent\":\"cadastrar\",\"nome\":\"João Silva\",\"email\":\"joao@email.com\",\"telefone\":\"99999-9999\",\"alteracoes\":{},\"motivo\":null}\n\nUsuário: \"Atualizar o telefone do cliente joao@email.com para 88888-8888.\"\nResposta: {\"intent\":\"alterar\",\"nome\":null,\"email\":\"joao@email.com\",\"telefone\":null,\"alteracoes\":{\"telefone\":\"88888-8888\"},\"motivo\":null}\n\nUsuário: \"Mude o nome de joao@email.com para João Pedro.\"\nResposta: {\"intent\":\"alterar\",\"nome\":null,\"email\":\"joao@email.com\",\"telefone\":null,\"alteracoes\":{\"nome\":\"João Pedro\"},\"motivo\":null}\n\nUsuário: \"Qual é a previsão do tempo?\"\nResposta: {\"intent\":\"desconhecida\",\"nome\":null,\"email\":null,\"telefone\":null,\"alteracoes\":{},\"motivo\":\"O pedido não é sobre cadastro ou alteração de clientes.\"}\n"
+      },
+      "id": "111e9ece-21b2-4e7c-b600-24b33a5e34bd",
+      "name": "Entender comando (IA)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        440,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "dfe537c2-5383-43d0-91b9-e5382362c98b",
+      "name": "Modelo OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        210
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// 1. Pega o texto que a IA respondeu\nconst item = $input.first().json;\nconst bruto = item.text ?? item.output ?? '';\n\nfunction semEntender(motivo) {\n  return [{\n    json: {\n      intent: 'desconhecida',\n      nome: null,\n      email: null,\n      telefone: null,\n      alteracoes: {},\n      motivo,\n      resposta_erro: motivo,\n    },\n  }];\n}\n\nif (item.error) {\n  return semEntender('Não consegui falar com a IA agora. Tente novamente em alguns instantes.');\n}\n\nif (typeof bruto !== 'string' || bruto.trim() === '') {\n  return semEntender('A IA não devolveu uma resposta. Tente reformular o comando.');\n}\n\n// 2. Limpa blocos de código e isola o JSON\nlet texto = bruto.replace(/```json/gi, '').replace(/```/g, '').trim();\nconst inicio = texto.indexOf('{');\nconst fim = texto.lastIndexOf('}');\n\nif (inicio === -1 || fim === -1) {\n  return semEntender('Não consegui entender o comando. Tente algo como: \"Cadastrar cliente João, e-mail joao@email.com, telefone 99999-9999\".');\n}\n\nlet dados;\ntry {\n  dados = JSON.parse(texto.slice(inicio, fim + 1));\n} catch (erro) {\n  return semEntender('A resposta da IA veio em um formato inesperado. Tente novamente.');\n}\n\n// 3. Normaliza os campos (a IA pode variar os nomes)\nconst textoLimpo = (valor) => (typeof valor === 'string' ? valor.trim() : '');\nconst limparEmail = (valor) =>\n  textoLimpo(valor).toLowerCase().replace(/^[<(\\[]+/, '').replace(/[>)\\],.;]+$/, '');\n\nlet nome = textoLimpo(dados.nome ?? dados.name) || null;\nlet email = limparEmail(dados.email ?? dados['e-mail'] ?? dados.mail) || null;\nlet telefone = textoLimpo(dados.telefone ?? dados.phone ?? dados.celular ?? dados.whatsapp) || null;\n\nconst alteracoes = {};\nconst origemAlteracoes = dados.alteracoes ?? dados.changes ?? {};\nif (origemAlteracoes && typeof origemAlteracoes === 'object' && !Array.isArray(origemAlteracoes)) {\n  const mapa = {\n    nome: 'nome', name: 'nome',\n    email: 'email', 'e-mail': 'email', mail: 'email',\n    telefone: 'telefone', phone: 'telefone', celular: 'telefone', whatsapp: 'telefone',\n  };\n  for (const [campo, valor] of Object.entries(origemAlteracoes)) {\n    const campoNormalizado = mapa[String(campo).toLowerCase()];\n    const valorLimpo = textoLimpo(valor);\n    if (!campoNormalizado || !valorLimpo) continue;\n    alteracoes[campoNormalizado] = campoNormalizado === 'email' ? limparEmail(valorLimpo) : valorLimpo;\n  }\n}\n\n// 4. Aceita sinônimos de intenção\nconst sinonimos = {\n  cadastro: 'cadastrar', cadastrar: 'cadastrar', criar: 'cadastrar', inserir: 'cadastrar', adicionar: 'cadastrar',\n  alteracao: 'alterar', 'alteração': 'alterar', alterar: 'alterar', atualizar: 'alterar', editar: 'alterar', mudar: 'alterar', modificar: 'alterar',\n};\nlet intent = textoLimpo(dados.intent ?? dados.intencao ?? dados['intenção']).toLowerCase();\nintent = sinonimos[intent] ?? intent;\n\n// 5. Se a IA colocou os dados no lugar errado, reorganiza\nif (intent === 'cadastrar') {\n  nome = nome || alteracoes.nome || null;\n  email = email || alteracoes.email || null;\n  telefone = telefone || alteracoes.telefone || null;\n}\n\nif (intent === 'alterar' && Object.keys(alteracoes).length === 0) {\n  if (nome) alteracoes.nome = nome;\n  if (telefone) alteracoes.telefone = telefone;\n}\n\n// 6. Valida o que é obrigatório\nif (intent === 'cadastrar') {\n  if (!nome) return semEntender('Para cadastrar, preciso do nome do cliente. Exemplo: \"Cadastrar cliente João, e-mail joao@email.com\".');\n  if (!email) return semEntender('Para cadastrar, preciso do e-mail do cliente. Exemplo: \"Cadastrar cliente João, e-mail joao@email.com\".');\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return semEntender('O e-mail informado parece inválido. Confira e envie novamente.');\n}\n\nif (intent === 'alterar') {\n  if (!email) return semEntender('Para alterar um cliente, preciso do e-mail dele. Exemplo: \"Atualizar o telefone de joao@email.com para 88888-8888\".');\n  if (Object.keys(alteracoes).length === 0) return semEntender('Não encontrei o que deve ser alterado. Diga, por exemplo: \"Mude o nome de joao@email.com para João Pedro\".');\n}\n\nif (intent !== 'cadastrar' && intent !== 'alterar') {\n  return semEntender('Não entendi o comando. Posso cadastrar ou alterar clientes. Exemplo: \"Cadastrar cliente João, e-mail joao@email.com, telefone 99999-9999\".');\n}\n\n// 7. Devolve os dados prontos para o próximo passo\nreturn [{\n  json: {\n    intent,\n    nome,\n    email,\n    telefone,\n    alteracoes,\n    motivo: null,\n    resposta_erro: null,\n  },\n}];\n"
+      },
+      "id": "e0775223-f5e3-41ad-959f-ca5d99b29b82",
+      "name": "Ler resposta da IA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "eaca3f6d-d85a-4063-8b06-d75a2e577dff",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "cadastrar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cadastrar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7e404565-24ac-4d94-a848-eec525e5e0f0",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "alterar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "alterar"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "outro"
+        }
+      },
+      "id": "6c1f889d-eb16-4973-9303-3aa018ee1c0e",
+      "name": "Escolher ação",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Preparar dados').first().json.supabaseUrl + '/rest/v1/clientes' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nome: $json.nome, email: $json.email, telefone: $json.telefone }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "0c18a4b5-1950-4b52-9b9f-8769a61f7f7d",
+      "name": "Cadastrar no Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        -170
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Preparar dados').first().json.supabaseUrl + '/rest/v1/clientes?email=eq.' + encodeURIComponent($json.email) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.alteracoes) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "8ba036b6-ad15-46fb-941f-241e13b2e065",
+      "name": "Alterar no Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        40
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first().json;\nconst dados = $('Ler resposta da IA').first().json;\n\nfunction responder(mensagem) {\n  return [{ json: { resposta: mensagem } }];\n}\n\nif (item.error) {\n  const detalhe = item.error.message || item.error.description || item.error;\n  const texto = typeof detalhe === 'string' ? detalhe : '';\n  return responder(`❌ Não consegui conectar ao banco de dados. ${texto}`.trim());\n}\n\nconst status = Number(item.statusCode ?? 0);\nconst corpo = item.body;\n\nif (status >= 200 && status < 300) {\n  const criado = Array.isArray(corpo) ? corpo[0] : corpo;\n  if (!criado) {\n    return responder('⚠️ O banco aceitou o pedido, mas não devolveu o cliente criado. Confira a tabela clientes no Supabase.');\n  }\n  const linhas = [`✅ Cliente ${criado.nome || dados.nome} cadastrado com sucesso!`];\n  if (criado.email) linhas.push(`📧 E-mail: ${criado.email}`);\n  if (criado.telefone) linhas.push(`📱 Telefone: ${criado.telefone}`);\n  return responder(linhas.join('\\n'));\n}\n\nconst codigo = corpo && typeof corpo === 'object' ? corpo.code : null;\n\nif (status === 409 || codigo === '23505') {\n  return responder(`⚠️ Já existe um cliente com o e-mail ${dados.email}. Se quiser mudar os dados dele, envie algo como: \"Atualizar o telefone de ${dados.email} para 88888-8888\".`);\n}\n\nif (status === 401 || status === 403) {\n  return responder('❌ O Supabase recusou a conexão. Confira se a credencial do n8n está usando a chave secreta (secret key) do projeto.');\n}\n\nconst detalhe = corpo && typeof corpo === 'object' ? (corpo.message || corpo.details || corpo.hint) : null;\nreturn responder(`❌ Não consegui cadastrar o cliente.${detalhe ? ' Detalhe: ' + detalhe : ''}`);\n"
+      },
+      "id": "582d44db-1065-4848-97df-b8baf9592751",
+      "name": "Avaliar cadastro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1330,
+        -170
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first().json;\nconst dados = $('Ler resposta da IA').first().json;\nconst alteracoes = dados.alteracoes || {};\n\nfunction responder(mensagem) {\n  return [{ json: { resposta: mensagem } }];\n}\n\nif (item.error) {\n  const detalhe = item.error.message || item.error.description || item.error;\n  const texto = typeof detalhe === 'string' ? detalhe : '';\n  return responder(`❌ Não consegui conectar ao banco de dados. ${texto}`.trim());\n}\n\nconst status = Number(item.statusCode ?? 0);\nconst corpo = item.body;\n\nif (status >= 200 && status < 300) {\n  const atualizados = Array.isArray(corpo) ? corpo : [];\n  if (atualizados.length === 0) {\n    return responder(`⚠️ Não encontrei nenhum cliente com o e-mail ${dados.email}. Confira o e-mail ou cadastre o cliente primeiro.`);\n  }\n  const cliente = atualizados[0];\n  const campos = Object.keys(alteracoes).map((campo) => (campo === 'email' ? 'e-mail' : campo)).join(', ');\n  return responder(`✅ Cliente ${cliente.nome || dados.email} atualizado com sucesso!\\nCampos alterados: ${campos}.`);\n}\n\nconst codigo = corpo && typeof corpo === 'object' ? corpo.code : null;\n\nif (status === 409 || codigo === '23505') {\n  return responder(`⚠️ Não consegui alterar: o e-mail ${alteracoes.email || 'informado'} já está em uso por outro cliente.`);\n}\n\nif (status === 401 || status === 403) {\n  return responder('❌ O Supabase recusou a conexão. Confira se a credencial do n8n está usando a chave secreta (secret key) do projeto.');\n}\n\nconst detalhe = corpo && typeof corpo === 'object' ? (corpo.message || corpo.details || corpo.hint) : null;\nreturn responder(`❌ Não consegui atualizar o cliente.${detalhe ? ' Detalhe: ' + detalhe : ''}`);\n"
+      },
+      "id": "50086163-d064-4234-b337-63991b509e43",
+      "name": "Avaliar alteração",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1330,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b0856c51-de5d-4129-b5ae-109bc65dd6b1",
+              "name": "resposta",
+              "value": "={{ $json.resposta_erro || 'Não entendi o comando. Posso cadastrar ou alterar clientes. Exemplo: \"Cadastrar cliente João, e-mail joao@email.com, telefone 99999-9999\".' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "63c3694a-df1e-442b-9343-34545d55fae1",
+      "name": "Mensagem de ajuda",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "487c047e-6fe3-4ace-be70-648fb2a4a2c2",
+              "name": "output",
+              "value": "={{ $json.resposta }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5e9de344-ded3-4dac-b01d-b6179b1689b8",
+      "name": "Responder ao usuário",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Como o fluxo funciona\n\n1. O chat recebe a mensagem.\n2. A IA entende a intenção e devolve um JSON.\n3. O nó **Escolher ação** separa cadastro e alteração.\n4. O Supabase recebe um INSERT ou um UPDATE.\n5. O fluxo devolve uma resposta amigável.\n\n**Antes de testar:** configure as credenciais da OpenAI e do Supabase e troque a URL no nó **Preparar dados**.",
+        "height": 260,
+        "width": 480,
+        "color": 4
+      },
+      "id": "277afb4c-524b-4459-8299-304ee3579d4a",
+      "name": "Sticky Note - Visão geral",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Onde ficam os dados\n\n- **Cadastrar:** POST em `/rest/v1/clientes`.\n- **Alterar:** PATCH em `/rest/v1/clientes?email=eq.<email>`.\n\nO Supabase devolve o cliente criado/alterado por causa do header `Prefer: return=representation`.",
+        "height": 190,
+        "width": 440,
+        "color": 5
+      },
+      "id": "a01e97bc-451d-4d09-b713-bae52497b99f",
+      "name": "Sticky Note - Supabase",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Credenciais\n\n- **Modelo OpenAI:** crie uma credencial OpenAI e selecione aqui.\n- **Nós do Supabase:** os dois usam a credencial **Supabase API** (Host + Secret Key).\n\nNunca cole a chave direto no nó: use o gerenciador de credenciais do n8n.",
+        "height": 190,
+        "width": 440,
+        "color": 6
+      },
+      "id": "4e5214ce-f7e4-458f-a121-532d3d0937d5",
+      "name": "Sticky Note - Credenciais",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        340,
+        330
+      ]
+    }
+  ],
+  "connections": {
+    "Quando chegar mensagem no chat": {
+      "main": [
+        [
+          {
+            "node": "Preparar dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar dados": {
+      "main": [
+        [
+          {
+            "node": "Entender comando (IA)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo OpenAI": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Entender comando (IA)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entender comando (IA)": {
+      "main": [
+        [
+          {
+            "node": "Ler resposta da IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler resposta da IA": {
+      "main": [
+        [
+          {
+            "node": "Escolher ação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escolher ação": {
+      "main": [
+        [
+          {
+            "node": "Cadastrar no Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alterar no Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensagem de ajuda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cadastrar no Supabase": {
+      "main": [
+        [
+          {
+            "node": "Avaliar cadastro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar cadastro": {
+      "main": [
+        [
+          {
+            "node": "Responder ao usuário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alterar no Supabase": {
+      "main": [
+        [
+          {
+            "node": "Avaliar alteração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar alteração": {
+      "main": [
+        [
+          {
+            "node": "Responder ao usuário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensagem de ajuda": {
+      "main": [
+        [
+          {
+            "node": "Responder ao usuário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a2616f0a-8ca6-4a34-90c4-b2d775c4328d",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

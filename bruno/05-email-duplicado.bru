@@ -1,0 +1,33 @@
+meta {
+  name: 05 - E-mail duplicado
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/webhook/{{webhookId}}/chat
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "action": "sendMessage",
+    "sessionId": "bruno-duplicado-1",
+    "chatInput": "Cadastrar cliente Maria Silva, e-mail maria@email.com, telefone 99999-9999."
+  }
+}
+
+script:pre-request {
+  req.setTimeout(120000);
+}
+
+docs {
+  Rode o request 01 (cadastro) antes deste.
+
+  Resposta esperada: "Já existe um cliente com o e-mail maria@email.com..."
+}

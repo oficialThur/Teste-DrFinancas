@@ -1,0 +1,38 @@
+. atue como um especialista em automacao de processos com ia, me ajude a entrega a task presente no README.md presente na raiz do projeto /Teste-DrFinacas. Crie um AGENTE.md com as regras a seguir.   
+	- Separe cada cada passo em topicos explicativos bem estruturados.
+	OBS: nao tem a necessidade de usar termos tecnicos. 
+	- Ao explicar temas de que envolva tecnologias procure e use suas documetacoes usando o mcp do context7.
+	- Caso eu gare em algum topico especifico me de dicas sem me dar a resposta. 
+	- Caso eu continue com duvidas mesmo com a dica, pode me dar resposta. 
+	
+2. Antes de executar, explique cada parte do fluxo e por que ele existe. 
+
+3. Ok agora que compreendi o fluxo profundamente, vamos adicionar o mcp do supabase e do n8n para um melhor auxilio.    
+
+4. Agora vamos comecar seguindo o guia-de-entrega.md. 
+
+5. Sobre a criacao do projeto supabase: Na opcao "Acesso aos dados" eu devo deixar "Ativar API de dados", "Conceder acesso à API para novas tabelas automaticamente" ou "Ative o RLS em novas tabelas automaticamente".
+
+6. Ok, projeto criado, mcp do supabase logado. Agora antes de criar o banco vamos, resolver o erro do mcp do n8n.   
+
+7. Ok, n8n configurado, teste-o em seguida vamos para a criacao da tabela clientes. 
+
+8. OK, tabela criada, confira usando o mcp do supabase. Em seguida vamos subir o fluxo do n8n.  
+
+9. "Available in MCP" ligado, agora voce: 
+	- Abrir o fluxo pelo MCP e conferir os 12 nós e as conexões.
+	- Confirmar se o nó Preparar dados está com a URL certa.
+	- Verificar quais credenciais ainda faltam.
+
+10. Como nao tenho uma credencial OpenAI para esse projeto, vamos ver qual a melhor opcao fazendo uma pesquisa seguido so criterios a seguir. 
+	- Provedor pode ser o 9router, como ja tenho rodando localmente.
+	- modelo de ia deve ser gratis e do ollama. 
+
+11. Agora com as credenciais vinculadas pode seguir com: 
+	- Confirmar a credencial com list_credentials.
+	- Vincular a mesma credencial aos nós Cadastrar no Supabase e Alterar no Supabase. Para ter certeza
+	- Publicar o workflow.
+	- Rodar o teste completo de cadastro e alteração.
+	- Conferir a tabela clientes pelo MCP do Supabase.
+
+12. Agora limpe do repositorio tudo aquilo que desnecessario para entrega desse teste e atualize o .gitignore. 

@@ -1,0 +1,61 @@
+# ============================================================
+# Segredos e credenciais locais — nunca versionar
+# ============================================================
+.env
+.env.*
+!.env.example
+.secrets/
+secrets/
+*.secret
+*.pem
+*.key
+*.p12
+*.jks
+*.local
+docker-compose.override.yml
+
+# ============================================================
+# Dados locais do n8n e bancos SQLite
+# ============================================================
+n8n_data/
+.n8n/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-journal
+
+# ============================================================
+# Dependências e builds
+# ============================================================
+node_modules/
+dist/
+build/
+coverage/
+
+# ============================================================
+# Logs, temporários e caches
+# ============================================================
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+.cache/
+tmp/
+temp/
+
+# ============================================================
+# Editores e sistema
+# ============================================================
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# ============================================================
+# Bruno
+# A coleção é versionada; ignore apenas ambientes com segredos.
+# ============================================================
+bruno/environments/*.secret.bru

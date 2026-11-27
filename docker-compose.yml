@@ -1,0 +1,39 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.49.8
+    container_name: drfinancas-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      # Fuso horário usado nos logs e nas execuções
+      - TZ=America/Sao_Paulo
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+
+      # Permite abrir o n8n por http://localhost:5678 sem problema de cookie
+      - N8N_SECURE_COOKIE=false
+
+      # Boas práticas para rodar localmente
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_RUNNERS_ENABLED=true
+      - N8N_RUNNERS_TASK_TIMEOUT=300
+
+      # Já sobe com o MCP do n8n ligado (Settings > Instance-level MCP).
+      # Os controles dessa área ficam somente leitura no painel.
+      - N8N_MCP_MANAGED_BY_ENV=true
+      - N8N_MCP_ACCESS_ENABLED=true
+    extra_hosts:
+      # Permite o n8n (container) acessar serviços do host, como o 9router
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Dados do n8n (workflows, credenciais, usuário) ficam neste volume
+      - n8n_data:/home/node/.n8n
+
+      # Pasta somente leitura para importar o fluxo pelo terminal.
+      # O sufixo ":z" é para Fedora/SELinux. Em outros sistemas ele é ignorado.
+      - ./workflows:/files/workflows:ro,z
+
+volumes:
+  n8n_data:
+    name: drfinancas_n8n_data

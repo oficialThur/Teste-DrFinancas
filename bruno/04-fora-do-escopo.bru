@@ -1,0 +1,33 @@
+meta {
+  name: 04 - Fora do escopo
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/webhook/{{webhookId}}/chat
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "action": "sendMessage",
+    "sessionId": "bruno-fora-escopo-1",
+    "chatInput": "Qual é a previsão do tempo para amanhã?"
+  }
+}
+
+script:pre-request {
+  req.setTimeout(120000);
+}
+
+docs {
+  Teste de comando fora do escopo.
+
+  Resposta esperada: "Não entendi o comando. Posso cadastrar ou alterar clientes..."
+}
